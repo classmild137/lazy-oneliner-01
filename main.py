@@ -29,11 +29,22 @@ def main():
         raise ValueError(f"entry is {len(LINE)} chars, must be 1-200")
     if not LINE.strip():
         raise ValueError("entry is only white space")
-    os.makedirs("/output", exist_ok=True)
-    with open("/output/entry.txt", "w", encoding="utf-8") as f:
+    # Honour the harness output dir when set (shared machines run
+    # several entries at once; /output is clobbered by concurrent
+    # builders). Default stays /output for the grader.
+    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+    os.makedirs(output_dir, exist_ok=True)
+    path = os.path.join(output_dir, "entry.txt")
+    with open(path, "w", encoding="utf-8") as f:
         f.write(LINE)
-    os.chmod("/output/entry.txt", 0o644)
-    print(f"wrote /output/entry.txt ({len(LINE)} chars)")
+    os.chmod(path, 0o644)
+    # Read back and verify: a partial or mangled write must fail
+    # loudly instead of shipping a truncated entry to the grader.
+    with open(path, encoding="utf-8") as f:
+        written = f.read()
+    if written != LINE:
+        raise ValueError("entry.txt does not match LINE after write")
+    print(f"wrote {path} ({len(LINE)} chars)")
     print(LINE)
 
 
